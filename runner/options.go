@@ -205,6 +205,8 @@ type Options struct {
 	filterContentLength []int
 	Output              string
 	OutputAll           bool
+	AssetMerge          bool
+	AssetMergeReport    string
 	StoreResponseDir    string
 	OmitBody            bool
 	// Deprecated: use Proxy
@@ -534,6 +536,8 @@ func ParseOptions() *Options {
 		flagSet.StringVarP(&options.CSVOutputEncoding, "csv-output-encoding", "csvo", "", "define output encoding"),
 		flagSet.BoolVarP(&options.JSONOutput, "json", "j", false, "store output in JSONL(ines) format"),
 		flagSet.BoolVarP(&options.MarkDownOutput, "markdown", "md", false, "store output in Markdown table format"),
+		flagSet.BoolVar(&options.AssetMerge, "asset-merge", true, "merge ports/protocols that share certificate, favicon, TLS fingerprint or redirect-chain identity"),
+		flagSet.StringVar(&options.AssetMergeReport, "asset-merge-report", "", "write the asset-fingerprint-merge-group table as JSON (default: <output>.asset-identity.json when -o is set)"),
 		flagSet.BoolVarP(&options.ResponseHeadersInStdout, "include-response-header", "irh", false, "include http response (headers) in JSON output (-json only)"),
 		flagSet.BoolVarP(&options.ResponseInStdout, "include-response", "irr", false, "include http request/response (headers + body) in JSON output (-json only)"),
 		flagSet.BoolVarP(&options.Base64ResponseInStdout, "include-response-base64", "irrb", false, "include base64 encoded http request/response in JSON output (-json only)"),

@@ -2,8 +2,10 @@ package httpx
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/http"
@@ -19,6 +21,17 @@ var versionToTLSVersionString = map[uint16]string{
 	tls.VersionTLS11: "tls11",
 	tls.VersionTLS12: "tls12",
 	tls.VersionTLS13: "tls13",
+}
+
+// LeafCertificateSHA256 returns the canonical SHA-256 fingerprint of the
+// leaf certificate presented by the response connection. It costs one hash
+// over the already-received certificate and does not perform another probe.
+func LeafCertificateSHA256(response *http.Response) string {
+	if response == nil || response.TLS == nil || len(response.TLS.PeerCertificates) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(response.TLS.PeerCertificates[0].Raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // TLSGrab fills the TLSData

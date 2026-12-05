@@ -17,6 +17,7 @@ import (
 	mapsutil "github.com/projectdiscovery/utils/maps"
 	wappalyzer "github.com/projectdiscovery/wappalyzergo"
 
+	"github.com/projectdiscovery/httpx/common/assetidentity"
 	"github.com/projectdiscovery/httpx/common/httpx"
 )
 
@@ -106,6 +107,11 @@ type Result struct {
 	FileNameHash       string                        `json:"-" csv:"-" md:"-" mapstructure:"-"`
 	CPE                []CPEInfo                     `json:"cpe,omitempty" csv:"cpe" md:"cpe" mapstructure:"cpe"`
 	WordPress          *WordPressInfo                `json:"wordpress,omitempty" csv:"wordpress" md:"wordpress" mapstructure:"wordpress"`
+	AssetID            string                        `json:"asset_id,omitempty" csv:"asset_id" md:"asset_id" mapstructure:"asset_id"`
+	MergeGroupID       string                        `json:"merge_group_id,omitempty" csv:"merge_group_id" md:"merge_group_id" mapstructure:"merge_group_id"`
+	MergeConfidence    string                        `json:"merge_confidence,omitempty" csv:"merge_confidence" md:"merge_confidence" mapstructure:"merge_confidence"`
+	MergeReasons       []string                      `json:"merge_reasons,omitempty" csv:"merge_reasons" md:"merge_reasons" mapstructure:"merge_reasons"`
+	MergeEvidence      []assetidentity.Evidence      `json:"merge_evidence,omitempty" csv:"-" md:"-" mapstructure:"merge_evidence"`
 }
 
 type Trace struct {

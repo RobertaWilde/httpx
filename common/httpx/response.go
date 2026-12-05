@@ -10,23 +10,24 @@ import (
 
 // Response contains the response to a server
 type Response struct {
-	Input         string // input that was given
-	StatusCode    int
-	Headers       map[string][]string
-	RawData       []byte // undecoded data
-	Data          []byte // decoded data
-	ContentLength int
-	Raw           string
-	RawHeaders    string
-	Words         int
-	Lines         int
-	TLSData       *clients.Response
-	CSPData       *CSPData
-	BodyDomains   *BodyDomain
-	HTTP2         bool
-	Pipeline      bool
-	Duration      time.Duration
-	Chain         []httputil.ChainItem
+	Input             string // input that was given
+	StatusCode        int
+	Headers           map[string][]string
+	RawData           []byte // undecoded data
+	Data              []byte // decoded data
+	ContentLength     int
+	Raw               string
+	RawHeaders        string
+	CertificateSHA256 string
+	Words             int
+	Lines             int
+	TLSData           *clients.Response
+	CSPData           *CSPData
+	BodyDomains       *BodyDomain
+	HTTP2             bool
+	Pipeline          bool
+	Duration          time.Duration
+	Chain             []httputil.ChainItem
 }
 
 // ChainItem request=>response

@@ -76,6 +76,10 @@ func (m *mongoDatabase) EnsureSchema(ctx context.Context) error {
 			Keys:    bson.D{{Key: "tech", Value: 1}},
 			Options: options.Index().SetSparse(true),
 		},
+		{
+			Keys:    bson.D{{Key: "merge_group_id", Value: 1}},
+			Options: options.Index().SetSparse(true),
+		},
 	}
 
 	_, err := m.collection.Indexes().CreateMany(ctx, indexes)

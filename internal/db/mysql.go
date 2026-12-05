@@ -158,10 +158,18 @@ func (m *mysqlDatabase) EnsureSchema(ctx context.Context) error {
 			-- WordPress plugins and themes
 			wordpress JSON,
 
+			-- Asset identity merging
+			asset_id TEXT,
+			merge_group_id TEXT,
+			merge_confidence TEXT,
+			merge_reasons JSON,
+			merge_evidence JSON,
+
 			INDEX idx_timestamp (timestamp),
 			INDEX idx_url (url(255)),
 			INDEX idx_host (host),
-			INDEX idx_status_code (status_code)
+			INDEX idx_status_code (status_code),
+			INDEX idx_merge_group (merge_group_id),
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 	`, tableName)
 
@@ -183,6 +191,21 @@ func (m *mysqlDatabase) EnsureSchema(ctx context.Context) error {
 	}
 	if err := m.ensureColumn(ctx, "wordpress", "JSON"); err != nil {
 		return fmt.Errorf("failed to ensure wordpress column: %w", err)
+	}
+	if err := m.ensureColumn(ctx, "asset_id", "TEXT"); err != nil {
+		return fmt.Errorf("failed to ensure asset_id column: %w", err)
+	}
+	if err := m.ensureColumn(ctx, "merge_group_id", "TEXT"); err != nil {
+		return fmt.Errorf("failed to ensure merge_group_id column: %w", err)
+	}
+	if err := m.ensureColumn(ctx, "merge_confidence", "TEXT"); err != nil {
+		return fmt.Errorf("failed to ensure merge_confidence column: %w", err)
+	}
+	if err := m.ensureColumn(ctx, "merge_reasons", "JSON"); err != nil {
+		return fmt.Errorf("failed to ensure merge_reasons column: %w", err)
+	}
+	if err := m.ensureColumn(ctx, "merge_evidence", "JSON"); err != nil {
+		return fmt.Errorf("failed to ensure merge_evidence column: %w", err)
 	}
 
 	return nil
@@ -236,7 +259,8 @@ func (m *mysqlDatabase) InsertBatch(ctx context.Context, results []runner.Result
 			chain, chain_status_codes,
 			headless_body, screenshot_bytes, screenshot_path, screenshot_path_rel, stored_response_path,
 			knowledgebase, link_request, trace,
-			cpe, wordpress
+			cpe, wordpress,
+			asset_id, merge_group_id, merge_confidence, merge_reasons, merge_evidence
 		) VALUES (
 			?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?,
@@ -249,7 +273,7 @@ func (m *mysqlDatabase) InsertBatch(ctx context.Context, results []runner.Result
 			?, ?,
 			?, ?, ?, ?, ?,
 			?, ?, ?,
-			?, ?
+			?, ?, ?, ?, ?, ?, ?
 		)`, tableName)
 
 	stmt, err := tx.PrepareContext(ctx, query)
@@ -282,6 +306,8 @@ func (m *mysqlDatabase) InsertBatch(ctx context.Context, results []runner.Result
 		traceJSON, _ := json.Marshal(r.Trace)
 		cpeJSON, _ := json.Marshal(r.CPE)
 		wordpressJSON, _ := json.Marshal(r.WordPress)
+		mergeReasonsJSON, _ := json.Marshal(r.MergeReasons)
+		mergeEvidenceJSON, _ := json.Marshal(r.MergeEvidence)
 
 		_, err = stmt.ExecContext(ctx,
 			r.Timestamp, r.URL, r.Input, r.Host, r.Port, r.Scheme, r.Path, r.Method, r.FinalURL,
@@ -296,6 +322,7 @@ func (m *mysqlDatabase) InsertBatch(ctx context.Context, results []runner.Result
 			r.HeadlessBody, r.ScreenshotBytes, r.ScreenshotPath, r.ScreenshotPathRel, r.StoredResponsePath,
 			kbJSON, linkReqJSON, traceJSON,
 			cpeJSON, wordpressJSON,
+			r.AssetID, r.MergeGroupID, r.MergeConfidence, mergeReasonsJSON, mergeEvidenceJSON,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert result: %w", err)

@@ -492,6 +492,8 @@ get_response:
 		resp.Lines = bytes.Count(bytes.TrimSpace(respbody), []byte{'\n'}) + 1
 	}
 
+	resp.CertificateSHA256 = LeafCertificateSHA256(httpresp)
+
 	if !h.Options.Unsafe && h.Options.TLSGrab {
 		if h.Options.ZTLS {
 			resp.TLSData = h.ZTLSGrab(httpresp)
@@ -706,7 +708,6 @@ func (httpx *HTTPX) Sanitize(respStr string, trimLine, normalizeSpaces bool) str
 	}
 	return respStr
 }
-
 
 type readCloser struct {
 	io.Reader

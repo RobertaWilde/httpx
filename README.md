@@ -285,6 +285,55 @@ CLOUD:
 
 For details about running httpx, see https://docs.projectdiscovery.io/tools/httpx/running.
 
+## Asset Identity Merging
+
+`httpx` can collapse multiple endpoint rows for the same host across schemes and ports into one asset identity. The merge runs once after probe results are collected and before the existing output/formatting stage. The normal matchers, filters and format writers then operate on the annotated rows; additive identity fields are included only on rows that pass the existing output pipeline.
+
+The merger builds three relational tables:
+
+- `assets`: one row per scanned endpoint/result, including URL, host, port, scheme and endpoint keys.
+- `fingerprints`: distinct certificate, favicon, TLS/JARM and redirect-chain identities.
+- `merge_groups`: union-find groups with member assets, status, confidence and deduplicated basis evidence.
+
+A joined `asset_fingerprint_groups` table is also emitted so every asset-fingerprint-group relationship is queryable.
+
+Matching uses exact, non-empty identity keys and union-find:
+
+- Leaf certificate SHA-256 (automatically extracted from HTTPS connections; SHA-1/MD5 and `-tls-grab` hashes are also accepted).
+- Favicon MMH3 and MD5 hashes collected with `-favicon`.
+- JARM TLS fingerprints collected with `-jarm`.
+- Redirect-chain signatures and direct `request -> next request` edges from the collected redirect chain.
+
+A shared strong key or any shared fingerprint key joins observations; overlapping matches are transitive (for example A shares a certificate with B and B shares a favicon with C). Missing or empty fingerprints are skipped, and an endpoint with no usable shared identity remains in its own standalone group instead of being dropped.
+
+Every emitted result gains compatible additive fields:
+
+- JSON: `asset_id`, `merge_group_id`, `merge_confidence`, `merge_reasons`, `merge_evidence`.
+- CSV/Markdown: `asset_id`, `merge_group_id`, `merge_confidence`, `merge_reasons` columns.
+
+`-asset-merge` defaults to `true`; pass `-asset-merge=false` to restore the previous streaming, one-row-per-endpoint behavior. Use `-asset-merge-report path.json` to write the full three-table report. When `-o output.json` (or any `-o` path) is used and the report flag is empty, the report is written to `output.asset-identity.json`.
+
+When using `httpx` as a library, set `Options.AssetMerge = true` and optionally `Options.AssetMergeReport` before calling `runner.New` and `RunEnumeration`.
+
+```bash
+httpx -l hosts.txt -json -favicon -jarm -o results.json
+httpx -u https://host.example:443,https://host.example:8443 -asset-merge-report identity.json
+```
+
+The core merger is allocation-conscious and uses maps plus union-find in one pass. The 100,000-asset benchmark is:
+
+```bash
+go test ./common/assetidentity -run '^$' -bench BenchmarkMerge100000 -benchtime=10x
+```
+
+`TestMerge100000Performance` verifies 100,000 assets across all four fingerprint families. The strict 800 ms budget is enforced with the opt-in gate:
+
+```bash
+ASSET_IDENTITY_PERF_GATE=1 go test ./common/assetidentity -run 'TestMerge100000Performance' -count=1
+```
+
+`BenchmarkMerge100000` uses four fingerprints per asset as a heavier worst-case benchmark.
+
 ### Using `httpx` as a library
 `httpx` can be used as a library by creating an instance of the `Option` struct and populating it with the same options that would be specified via CLI. Once validated, the struct should be passed to a runner instance (to be closed at the end of the program) and the `RunEnumeration` method should be called. A minimal example of how to do it is in the [examples](examples/) folder.
 

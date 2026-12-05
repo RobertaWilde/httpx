@@ -1074,6 +1074,29 @@ func (r *Runner) RunEnumeration() {
 
 	output := make(chan Result)
 	nextStep := make(chan Result)
+	scanOutput := make(chan Result)
+
+	// Asset identity merging is a single barrier before the existing output
+	// routine. When disabled, results pass through without buffering so the
+	// historical streaming behavior remains unchanged.
+	go func(in <-chan Result, out chan<- Result) {
+		defer close(out)
+		if !r.options.AssetMerge {
+			for result := range in {
+				out <- result
+			}
+			return
+		}
+
+		pendingResults := make([]Result, 0)
+		for result := range in {
+			pendingResults = append(pendingResults, result)
+		}
+		r.mergeScanResults(pendingResults)
+		for index := range pendingResults {
+			out <- pendingResults[index]
+		}
+	}(scanOutput, output)
 
 	wgoutput.Add(1)
 	go func(output chan Result, nextSteps ...chan Result) {
@@ -1633,10 +1656,10 @@ func (r *Runner) RunEnumeration() {
 					for _, p := range r.options.requestURIs {
 						scanopts := r.scanopts.Clone()
 						scanopts.RequestURI = p
-						r.process(line, wg, r.hp, protocol, scanopts, output)
+						r.process(line, wg, r.hp, protocol, scanopts, scanOutput)
 					}
 				} else {
-					r.process(line, wg, r.hp, protocol, &r.scanopts, output)
+					r.process(line, wg, r.hp, protocol, &r.scanopts, scanOutput)
 				}
 			}
 		}
@@ -1669,7 +1692,7 @@ func (r *Runner) RunEnumeration() {
 
 	wg.Wait()
 
-	close(output)
+	close(scanOutput)
 
 	wgoutput.Wait()
 

@@ -157,7 +157,14 @@ func (p *postgresDatabase) EnsureSchema(ctx context.Context) error {
 			cpe JSONB,
 
 			-- WordPress plugins and themes
-			wordpress JSONB
+			wordpress JSONB,
+
+			-- Asset identity merging
+			asset_id TEXT,
+			merge_group_id TEXT,
+			merge_confidence TEXT,
+			merge_reasons JSONB,
+			merge_evidence JSONB
 		);
 
 		-- Back-compat for databases whose schema was created before CPE support.
@@ -169,6 +176,11 @@ func (p *postgresDatabase) EnsureSchema(ctx context.Context) error {
 		ALTER TABLE %s ADD COLUMN IF NOT EXISTS cpe JSONB;
 		ALTER TABLE %s ADD COLUMN IF NOT EXISTS generator TEXT;
 		ALTER TABLE %s ADD COLUMN IF NOT EXISTS wordpress JSONB;
+		ALTER TABLE %s ADD COLUMN IF NOT EXISTS asset_id TEXT;
+		ALTER TABLE %s ADD COLUMN IF NOT EXISTS merge_group_id TEXT;
+		ALTER TABLE %s ADD COLUMN IF NOT EXISTS merge_confidence TEXT;
+		ALTER TABLE %s ADD COLUMN IF NOT EXISTS merge_reasons JSONB;
+		ALTER TABLE %s ADD COLUMN IF NOT EXISTS merge_evidence JSONB;
 
 		CREATE INDEX IF NOT EXISTS %s ON %s(timestamp DESC);
 		CREATE INDEX IF NOT EXISTS %s ON %s(url);
@@ -176,6 +188,11 @@ func (p *postgresDatabase) EnsureSchema(ctx context.Context) error {
 		CREATE INDEX IF NOT EXISTS %s ON %s(status_code);
 		CREATE INDEX IF NOT EXISTS %s ON %s USING GIN(tech);
 	`,
+		tableName,
+		tableName,
+		tableName,
+		tableName,
+		tableName,
 		tableName,
 		tableName,
 		tableName,
@@ -222,7 +239,8 @@ func (p *postgresDatabase) InsertBatch(ctx context.Context, results []runner.Res
 			chain, chain_status_codes,
 			headless_body, screenshot_bytes, screenshot_path, screenshot_path_rel, stored_response_path,
 			knowledgebase, link_request, trace,
-			cpe, wordpress
+			cpe, wordpress,
+			asset_id, merge_group_id, merge_confidence, merge_reasons, merge_evidence
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9,
 			$10, $11, $12, $13, $14, $15, $16,
@@ -235,7 +253,7 @@ func (p *postgresDatabase) InsertBatch(ctx context.Context, results []runner.Res
 			$54, $55,
 			$56, $57, $58, $59, $60,
 			$61, $62, $63,
-			$64, $65
+			$64, $65, $66, $67, $68, $69, $70
 		)`, tableName)
 
 	stmt, err := tx.PrepareContext(ctx, query)
@@ -259,6 +277,8 @@ func (p *postgresDatabase) InsertBatch(ctx context.Context, results []runner.Res
 		traceJSON, _ := json.Marshal(r.Trace)
 		cpeJSON, _ := json.Marshal(r.CPE)
 		wordpressJSON, _ := json.Marshal(r.WordPress)
+		mergeReasonsJSON, _ := json.Marshal(r.MergeReasons)
+		mergeEvidenceJSON, _ := json.Marshal(r.MergeEvidence)
 
 		_, err = stmt.ExecContext(ctx,
 			r.Timestamp, r.URL, r.Input, r.Host, r.Port, r.Scheme, r.Path, r.Method, r.FinalURL,
@@ -273,6 +293,7 @@ func (p *postgresDatabase) InsertBatch(ctx context.Context, results []runner.Res
 			r.HeadlessBody, r.ScreenshotBytes, r.ScreenshotPath, r.ScreenshotPathRel, r.StoredResponsePath,
 			kbJSON, linkReqJSON, traceJSON,
 			cpeJSON, wordpressJSON,
+			r.AssetID, r.MergeGroupID, r.MergeConfidence, mergeReasonsJSON, mergeEvidenceJSON,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert result: %w", err)

@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid68144",
+  "B": "/home/dev/feedback/uid68144",
+  "sha": "f7e6e1bbe4c09201ebace3e84432ada32ce4492a",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "projectdiscovery",
+    "repo": "httpx",
+    "sha": "f7e6e1bbe4c09201ebace3e84432ada32ce4492a"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "httpx",
+    "cloneUrl": "https://github.com/RobertaWilde/httpx.git"
+  },
+  "at": "2026-12-05T00:42:33.241Z"
+}
